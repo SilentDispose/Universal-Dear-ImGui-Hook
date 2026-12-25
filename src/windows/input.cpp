@@ -181,6 +181,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     WNDPROC original = nullptr;
     bool unicode = false;
     bool handled = false;
+    bool userHandled = false;
+    LRESULT userResult = 0;
     {
         // The thread that presents may be drawing the overlay or destroying its context.
         InputLock lock;
@@ -192,12 +194,23 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         }
         if (ImGui::GetCurrentContext() && hwnd == g_window) {
             handled = true;
-            Guarded([&] {
-                OwnCalls own;
-                ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam);
-            });
+            // The user's callback sees the message first. When it returns
+            // true, neither ImGui nor the game receives the message.
+            if (GetConfig().wndProc) {
+                Guarded([&] {
+                    userHandled = GetConfig().wndProc(hwnd, msg, wParam, lParam, &userResult);
+                });
+            }
+            if (!userHandled) {
+                Guarded([&] {
+                    OwnCalls own;
+                    ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam);
+                });
+            }
         }
     }
+    if (userHandled)
+        return userResult;
     if (handled && IsMenuOpen() && HiddenFromApplication(msg, lParam)) {
         // The system frees raw input data in DefWindowProc, which also turns
         // Alt+F4 into a request to close the window.

@@ -307,7 +307,11 @@ void NewFrame() {
     ImGui_ImplWin32_NewFrame();
 }
 
-bool IsKeyDown(int key) { return (input::RealAsyncKeyState(key) & 0x8000) != 0; }
+bool IsKeyDown(int key) {
+    if (key <= 0)
+        return false;
+    return (input::RealAsyncKeyState(key) & 0x8000) != 0;
+}
 
 float WindowScale() {
     using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
@@ -360,7 +364,7 @@ bool RunGuarded(void (*work)(void*), void* context) {
 bool MenuInputDown(const Config& config) {
     if (!ApplicationFocused())
         return false;
-    if (config.menuKey && (GetAsyncKeyState(config.menuKey) & 0x8000))
+    if (config.menuKey > 0 && (GetAsyncKeyState(config.menuKey) & 0x8000))
         return true;
     return config.menuButtons && (ControllerButtons() & config.menuButtons) == config.menuButtons;
 }

@@ -55,11 +55,13 @@ struct Config {
     // keeps the first one that renders a frame.
     Backend backend = Backend::None;
 #ifdef _WIN32
-    // Virtual-key codes.
+    // Virtual-key codes. 0 or -1 disables the key: it is never polled and
+    // never triggers. The menu can still be toggled with SetMenuOpen() and
+    // menuButtons.
     int menuKey = VK_INSERT;
     int unloadKey = VK_F11;
 #else
-    // X11 keysyms: XK_Insert, XK_F11.
+    // X11 keysyms: XK_Insert, XK_F11. 0 or -1 disables the key.
     int menuKey = 0xff63;
     int unloadKey = 0xffc8;
 #endif
@@ -83,6 +85,15 @@ struct Config {
     // fonts and set the style here. A new context is created when the game
     // switches to another device or window, so this may run more than once.
     void (*setup)() = nullptr;
+#ifdef _WIN32
+    // Called for every message of the bound window, on the window thread,
+    // before ImGui and before the game. Return true to swallow the message:
+    // neither ImGui nor the game receives it and *result is returned from
+    // WndProc. Return false to let the message continue as usual.
+    // Runs under the input lock: do not block and do not wait for the
+    // rendering thread. Draw with `render`, not from here.
+    bool (*wndProc)(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT* result) = nullptr;
+#endif
 };
 
 // Installs the hooks. Safe to call from DllMain or from a library constructor.

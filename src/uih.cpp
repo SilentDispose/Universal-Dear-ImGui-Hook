@@ -108,6 +108,12 @@ bool IsOverlayTarget(uint64_t swapchain, NativeWindow window) {
 bool g_unloadKeyDown = false;
 
 bool KeyPressed(int key, bool& wasDown, bool focused) {
+    // 0 and -1 disable the key: it is never polled, so GetAsyncKeyState is
+    // never called with an invalid virtual-key code.
+    if (key <= 0) {
+        wasDown = false;
+        return false;
+    }
     bool down = platform::IsKeyDown(key);
     bool pressed = down && !wasDown && focused;
     wasDown = down;
@@ -511,6 +517,10 @@ void Start(const Config& config) {
         return;
 
     g_config = config;
+    if (g_config.menuKey <= 0 && g_config.menuButtons == 0)
+        Log("Menu key and buttons are disabled: the menu opens only with SetMenuOpen()");
+    if (g_config.unloadKey <= 0)
+        Log("Unload key is disabled");
     // `config` may be g_config itself.
     char pipe[sizeof(g_remotePipe)] = {};
     snprintf(pipe, sizeof(pipe), "%s", config.remotePipe ? config.remotePipe : "");

@@ -73,7 +73,7 @@ void Unload() {
     std::thread(StopUntilMenuInput).detach();
 }
 
-bool MenuInputDown(const Config& config) { return config.menuKey && input::KeyDownInApplication(config.menuKey); }
+bool MenuInputDown(const Config& config) { return config.menuKey > 0 && input::KeyDownInApplication(config.menuKey); }
 
 bool HasFocus(NativeWindow window) { return input::HasFocus(window); }
 
