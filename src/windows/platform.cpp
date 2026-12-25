@@ -184,10 +184,31 @@ WORD ControllerButtons() {
 
 } // namespace
 
+// Several copies of this library run in one process, one per plugin. MinHook
+// keeps its bookkeeping per copy and does not see hooks made by another copy:
+// when one copy reads the target in MH_CreateHook while another copy patches
+// it in MH_EnableHook, the first copy backs up the unpatched bytes. Its jump
+// then lands on the original function and skips the second copy's detour, so
+// that plugin's overlay never draws. The named mutex makes every Create+Enable
+// pair atomic across all copies in the process, so the hooks chain instead of
+// overwriting each other.
+static HANDLE HookMutex() {
+    static HANDLE mutex = CreateMutexW(nullptr, FALSE, L"UniversalImGuiHook.HookCreate");
+    return mutex;
+}
+
 bool CreateHook(const char* name, void* target, void* detour, void** original) {
+    HANDLE mutex = HookMutex();
+    if (mutex)
+        WaitForSingleObject(mutex, INFINITE);
+
     MH_STATUS status = MH_CreateHook(target, detour, original);
     if (status == MH_OK)
         status = MH_EnableHook(target);
+
+    if (mutex)
+        ReleaseMutex(mutex);
+
     if (status != MH_OK) {
         Log("Hooking %s at %p failed: %s", name, target, MH_StatusToString(status));
         return false;
